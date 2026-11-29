@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>تفاصيل المنتج | متجر السعدني</title>
+  <title>تفاصيل المنتج</title>
   <link rel="icon" type="image/png" href="/images/logo.png">
   <link rel="stylesheet" href="/css/style.css">
   <style>
@@ -86,11 +86,11 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a href="/" class="brand">
-        <img src="/images/logo.png" alt="شعار" class="brand-logo">
+<a href="/" class="brand">
+        <img src="/images/logo.png" alt="شعار" class="brand-logo" id="storeLogo">
         <div class="brand-text">
-          <span class="ar">متجر السعدني</span>
-          <span class="en">Elsaadany Store</span>
+          <span class="ar" id="storeNameAr"></span>
+          <span class="en" id="storeNameEn"></span>
         </div>
       </a>
       <div class="header-actions">
@@ -152,7 +152,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'tsf_cart';
+    const CART_KEY = 'store_cart';
     const loadCart = () => JSON.parse(localStorage.getItem(CART_KEY) || '[]');
     const saveCart = (c) => { localStorage.setItem(CART_KEY, JSON.stringify(c)); updateBadge(); };
     const updateBadge = () => {
@@ -172,14 +172,34 @@
       return cur ? `${num} ${cur}` : num;
     }
 
-    async function loadStoreCurrency() {
+    async function loadStoreIdentity() {
       try {
-        const res = await fetch('/api/settings');
+        const res = await fetch('/api/settings', { cache: 'no-store' });
         const data = await res.json();
-        const val =
-          data?.settings?.store_currency ??
-          data?.store_currency ??
-          '';
+        const settings = data?.settings || data || {};
+
+        const storeNameAr = String(settings.store_name_ar || '').trim();
+        const storeNameEn = String(settings.store_name_en || '').trim();
+        const storeLogoUrl = String(settings.store_logo_url || '').trim();
+
+        const nameArEl = document.getElementById('storeNameAr');
+        const nameEnEl = document.getElementById('storeNameEn');
+        const logoEl = document.getElementById('storeLogo');
+
+        if (storeNameAr && nameArEl) nameArEl.textContent = storeNameAr;
+        if (storeNameEn && nameEnEl) nameEnEl.textContent = storeNameEn;
+
+        const titleNames = [storeNameAr, storeNameEn].filter(Boolean).join(' | ');
+        if (titleNames) {
+          document.title = 'تفاصيل المنتج | ' + titleNames;
+        }
+
+        if (storeLogoUrl && logoEl) {
+          logoEl.src = storeLogoUrl;
+          if (storeNameAr) logoEl.alt = 'شعار ' + storeNameAr;
+        }
+
+        const val = settings.store_currency ?? '';
         storeCurrency = String(val).trim();
         window.STORE_CURRENCY = storeCurrency;
         localStorage.setItem('store_currency', storeCurrency);
@@ -281,7 +301,7 @@
     }
 
     updateBadge();
-    loadStoreCurrency();
+    loadStoreIdentity();
     loadProduct();
   </script>
 

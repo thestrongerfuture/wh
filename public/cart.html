@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>السلة | متجر السعدني</title>
+  <title>السلة</title>
   <link id="storeFavicon" rel="icon" type="image/png" href="/images/logo.png">
   <link rel="stylesheet" href="/css/style.css">
 
@@ -134,8 +134,8 @@
       <a href="/" class="brand">
         <img src="/images/logo.png" alt="شعار المتجر" class="brand-logo" id="storeLogo">
         <div class="brand-text">
-          <span class="ar" id="storeNameAr">متجر السعدني</span>
-          <span class="en" id="storeNameEn">Elsaadany Store</span>
+          <span class="ar" id="storeNameAr"></span>
+          <span class="en" id="storeNameEn"></span>
         </div>
       </a>
       <div class="header-actions">
@@ -205,7 +205,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'tsf_cart';
+    const CART_KEY = 'store_cart';
     const loadCart = () => JSON.parse(localStorage.getItem(CART_KEY) || '[]');
     const saveCart = (c) => localStorage.setItem(CART_KEY, JSON.stringify(c));
 
@@ -310,8 +310,9 @@
           nameArElement.textContent = storeNameAr;
         }
 
-        if (storeNameEn && nameEnElement) {
-          nameEnElement.textContent = storeNameEn;
+        const titleNames = [storeNameAr, storeNameEn].filter(Boolean).join(' | ');
+        if (titleNames) {
+          document.title = 'السلة | ' + titleNames;
         }
 
         if (storeNameAr && logoElement) {

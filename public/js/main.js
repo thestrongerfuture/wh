@@ -1,10 +1,10 @@
 ﻿/* ============================================================
-   china-tsf — main.js
-   منطق الصفحة الرئيسية
+   main.js
+   منطق الصفحة الرئيسية للمتجر
    ============================================================ */
 
 const API_BASE = '/api';
-const CART_KEY = 'tsf_cart';
+const CART_KEY = 'store_cart';
 let storeCurrency = (typeof window.STORE_CURRENCY === 'string')
   ? window.STORE_CURRENCY
   : (localStorage.getItem('store_currency') ?? 'ج.م');

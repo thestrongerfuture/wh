@@ -339,16 +339,23 @@ async function maybeRefreshExchangeRate(env, out, force = false) {
 function extractRateFromHtml(html) {
   if (!html || typeof html !== 'string') return null;
 
-  const jsonMatch = html.match(/"(?:rate|price|sell|ask|mid)"\s*:\s*"?(\d+(?:\.\d+)?)"?/i);
-  if (jsonMatch) {
-    const num = parseFloat(jsonMatch[1]);
+  const sellJsonMatch = html.match(/"(?:sell|sell_price|ask|rate|price)"\s*:\s*"?(\d+(?:\.\d+)?)"?/i);
+  if (sellJsonMatch) {
+    const num = parseFloat(sellJsonMatch[1]);
     if (Number.isFinite(num) && num > 0) return num;
   }
 
   const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-  const labeledMatch = text.match(/(?:سعر\s*الصرف|مبيع|شراء|USD|دولار)[^0-9]{0,25}(\d{1,6}(?:[.,]\d{1,4})?)/i);
-  if (labeledMatch) {
-    const num = parseFloat(labeledMatch[1].replace(/,/g, ''));
+
+  const sellLabeledMatch = text.match(/(?:سعر\s*المبيع|مبيع)[^0-9]{0,25}(\d{1,6}(?:[.,]\d{1,4})?)/i);
+  if (sellLabeledMatch) {
+    const num = parseFloat(sellLabeledMatch[1].replace(/,/g, ''));
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+
+  const fallbackMatch = text.match(/(?:سعر\s*الصرف|USD|دولار|شراء)[^0-9]{0,25}(\d{1,6}(?:[.,]\d{1,4})?)/i);
+  if (fallbackMatch) {
+    const num = parseFloat(fallbackMatch[1].replace(/,/g, ''));
     if (Number.isFinite(num) && num > 0) return num;
   }
 

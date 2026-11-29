@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>العروض | المتجر</title>
-  <link rel="icon" type="image/png" href="/images/logo.png" id="storeFavicon">
+  <title id="pageTitle">تفاصيل المنتج</title>
+  <link rel="icon" type="image/png" href="/images/logo.png">
   <link rel="stylesheet" href="/css/style.css">
   <style>
     .product-page { padding: 40px 0; display: flex; justify-content: center; }
@@ -194,7 +194,7 @@
         if (nameAr && arEl) arEl.textContent = nameAr;
         if (nameEn && enEl) enEl.textContent = nameEn;
         if (nameAr || nameEn) {
-          document.title = `${nameAr || nameEn} | العروض`;
+          document.title = `تفاصيل المنتج | ${nameAr || nameEn}`;
         }
 
         if (currentProduct) {

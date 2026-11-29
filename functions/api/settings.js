@@ -363,10 +363,10 @@ function attachComputedCurrencyFields(out) {
 
   let activeRate = 1;
   if (secondaryEnabled) {
-    if (Number.isFinite(fetchedRate) && fetchedRate > 0) {
-      activeRate = fetchedRate;
-    } else if (Number.isFinite(manualRate) && manualRate > 0) {
+    if (Number.isFinite(manualRate) && manualRate > 0) {
       activeRate = manualRate;
+    } else if (Number.isFinite(fetchedRate) && fetchedRate > 0) {
+      activeRate = fetchedRate;
     }
     out.store_currency = secondarySymbol;
   }

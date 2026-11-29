@@ -854,10 +854,19 @@
       ? window.STORE_TIMEZONE
       : (localStorage.getItem('store_timezone') || '');
 
-    function formatCurrency(amount) {
+    function formatCurrency(amount, customCurrency = null) {
       const num = Number(amount || 0).toFixed(2);
-      const cur = String(storeCurrency ?? '').trim();
+      const cur = customCurrency !== null
+        ? String(customCurrency ?? '').trim()
+        : String(storeCurrency ?? '').trim();
       return cur ? `${num} ${cur}` : num;
+    }
+
+    function getOrderDisplayCurrency(order) {
+      if (order && String(order.currency || '').trim()) {
+        return String(order.currency).trim();
+      }
+      return String(storeCurrency ?? '').trim();
     }
 
     function normalizeTimezoneOption(tzRaw) {
@@ -1051,13 +1060,13 @@
         row.innerHTML = `
           <td>${index + 1}</td><td class="item-name">${item.name || 'منتج'}</td>
           <td>${item.quantity}</td>
-          <td><span>${formatCurrency(item.price)}</span></td>
-          <td class="item-total"><span>${formatCurrency(itemTotal)}</span></td>
+          <td><span>${formatCurrency(item.price, getOrderDisplayCurrency(o))}</span></td>
+          <td class="item-total"><span>${formatCurrency(itemTotal, getOrderDisplayCurrency(o))}</span></td>
         `;
         itemsBody.appendChild(row);
       });
 
-      $('#invTotal').textContent = formatCurrency(total);
+      $('#invTotal').textContent = formatCurrency(total, getOrderDisplayCurrency(o));
 
         // الأزرار
         renderActions(o);

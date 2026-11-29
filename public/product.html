@@ -186,13 +186,27 @@
       try {
         const res = await fetch('/api/settings');
         const data = await res.json();
+        const settings = data?.settings || {};
+
         const val =
-          data?.settings?.store_currency ??
+          settings.store_currency ??
           data?.store_currency ??
           '';
         storeCurrency = String(val).trim();
         window.STORE_CURRENCY = storeCurrency;
         localStorage.setItem('store_currency', storeCurrency);
+
+        const nameAr = String(settings.store_name_ar || '').trim();
+        const nameEn = String(settings.store_name_en || '').trim();
+        const arEl = document.querySelector('.brand-text .ar');
+        const enEl = document.querySelector('.brand-text .en');
+
+        if (nameAr && arEl) arEl.textContent = nameAr;
+        if (nameEn && enEl) enEl.textContent = nameEn;
+        if (nameAr || nameEn) {
+          document.title = `${nameAr || nameEn} | العروض`;
+        }
+
         if (currentProduct) {
           renderProduct();
         }

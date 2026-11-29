@@ -89,8 +89,8 @@
       <a href="/" class="brand">
         <img src="/images/logo.png" alt="شعار" class="brand-logo">
         <div class="brand-text">
-          <span class="ar">متجر السعدني</span>
-          <span class="en">Elsaadany Store</span>
+          <span class="ar"></span>
+          <span class="en"></span>
         </div>
       </a>
       <div class="header-actions">
@@ -152,7 +152,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'tsf_cart';
+    const CART_KEY = 'store_cart';
     const loadCart = () => JSON.parse(localStorage.getItem(CART_KEY) || '[]');
     const saveCart = (c) => { localStorage.setItem(CART_KEY, JSON.stringify(c)); updateBadge(); };
     const updateBadge = () => {

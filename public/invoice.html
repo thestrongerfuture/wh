@@ -843,7 +843,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'tsf_cart';
+    const CART_KEY = 'store_cart';
     let currentOrder = null;
     let adminPassword = sessionStorage.getItem('admin_pass') || '';
     let storeCurrency = (typeof window.STORE_CURRENCY === 'string')
@@ -1105,7 +1105,7 @@
       }
 
       try {
-        // تحميل رقم استقبال الطلبات من إعدادات السعدني
+        // تحميل رقم استقبال الطلبات من إعدادات المتجر
         const response = await fetch('/api/settings', {
           cache: 'no-store'
         });

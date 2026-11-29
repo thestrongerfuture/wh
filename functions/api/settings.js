@@ -19,14 +19,6 @@ const PUBLIC_ALLOWED_SETTINGS = [
   'store_brand_palette',
   'store_brand_palette_active',
   'store_currency',
-  'secondary_currency_enabled',
-  'secondary_currency_symbol',
-  'exchange_rate_source_url',
-  'exchange_rate_interval_minutes',
-  'manual_syp_rate',
-  'syp_rounding_step',
-  'fetched_exchange_rate',
-  'fetched_exchange_rate_at',
   'store_timezone',
   'watermark_enabled',
   'watermark_type',
@@ -77,9 +69,6 @@ export async function onRequest(context) {
       rows.results.forEach(r => {
         out[r.key] = r.value;
       });
-
-      await maybeRefreshExchangeRate(env, out, false);
-      attachComputedCurrencyFields(out);
 
       return jsonOk({ settings: out });
     }
@@ -212,47 +201,6 @@ export async function onRequest(context) {
         } else if (key === 'store_currency') {
           value = String(updates[key] ?? '').trim();
 
-        } else if (key === 'secondary_currency_enabled') {
-          value = String(updates[key]) === '1' ? '1' : '0';
-
-        } else if (key === 'secondary_currency_symbol') {
-          value = String(updates[key] ?? '').trim();
-
-        } else if (key === 'exchange_rate_source_url') {
-          const rawUrl = String(updates[key] ?? '').trim() || 'https://www.sp-today.com/';
-          try {
-            const parsed = new URL(rawUrl);
-            if (!['http:', 'https:'].includes(parsed.protocol)) {
-              return jsonError('رابط مصدر سعر الصرف غير صالح');
-            }
-            value = parsed.toString();
-          } catch {
-            return jsonError('رابط مصدر سعر الصرف غير صالح');
-          }
-
-        } else if (key === 'exchange_rate_interval_minutes') {
-          const mins = parseInt(updates[key], 10);
-          value = (Number.isFinite(mins) && mins >= 1 && mins <= 1440)
-            ? String(mins)
-            : '5';
-
-        } else if (key === 'manual_syp_rate') {
-          const rawRate = String(updates[key] ?? '').trim();
-          if (!rawRate) {
-            value = '';
-          } else {
-            const num = parseFloat(rawRate);
-            if (!Number.isFinite(num) || num <= 0) {
-              return jsonError('سعر الصرف اليدوي يجب أن يكون رقماً أكبر من صفر');
-            }
-            value = String(num);
-          }
-
-        } else if (key === 'syp_rounding_step') {
-          const allowedSteps = ['0', '1', '5', '10', '25', '50', '100', '500', '1000'];
-          const step = String(updates[key] ?? '0').trim();
-          value = allowedSteps.includes(step) ? step : '0';
-
         } else if (key === 'store_timezone') {
           value = String(updates[key] ?? '').trim();
 
@@ -280,107 +228,6 @@ export async function onRequest(context) {
 
   } catch (err) {
     return jsonError('خطأ في الخادم: ' + err.message, 500);
-  }
-}
-
-async function maybeRefreshExchangeRate(env, out, force = false) {
-  const enabled = String(out.secondary_currency_enabled || '0') === '1';
-  if (!enabled) return;
-
-  const intervalMinsRaw = parseInt(out.exchange_rate_interval_minutes, 10);
-  const intervalMins = (Number.isFinite(intervalMinsRaw) && intervalMinsRaw >= 1)
-    ? intervalMinsRaw
-    : 5;
-  const intervalMs = intervalMins * 60 * 1000;
-
-  const lastFetchedAt = Date.parse(out.fetched_exchange_rate_at || '');
-  const isFresh = Number.isFinite(lastFetchedAt) && (Date.now() - lastFetchedAt < intervalMs);
-
-  if (!force && isFresh && parseFloat(out.fetched_exchange_rate) > 0) {
-    return;
-  }
-
-  const sourceUrl = String(out.exchange_rate_source_url || '').trim() || 'https://www.sp-today.com/';
-
-  try {
-    const res = await fetch(sourceUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; StoreCurrencyBot/1.0)',
-        'Accept': 'text/html,application/json,*/*'
-      }
-    });
-
-    if (!res.ok) return;
-    const html = await res.text();
-    const extracted = extractRateFromHtml(html);
-
-    if (extracted && extracted > 0) {
-      const nowIso = new Date().toISOString();
-      const rateStr = String(extracted);
-      out.fetched_exchange_rate = rateStr;
-      out.fetched_exchange_rate_at = nowIso;
-
-      if (env?.DB) {
-        await env.DB.batch([
-          env.DB.prepare(
-            'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-          ).bind('fetched_exchange_rate', rateStr),
-          env.DB.prepare(
-            'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-          ).bind('fetched_exchange_rate_at', nowIso)
-        ]);
-      }
-    }
-  } catch {
-    // في حال تعذر الجلب من المصدر نعتمد السعر اليدوي أو آخر سعر محفوظ دون كسر الطلب
-  }
-}
-
-function extractRateFromHtml(html) {
-  if (!html || typeof html !== 'string') return null;
-
-  const sellJsonMatch = html.match(/"(?:sell|sell_price|ask|rate|price)"\s*:\s*"?(\d+(?:\.\d+)?)"?/i);
-  if (sellJsonMatch) {
-    const num = parseFloat(sellJsonMatch[1]);
-    if (Number.isFinite(num) && num > 0) return num;
-  }
-
-  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-
-  const sellLabeledMatch = text.match(/(?:سعر\s*المبيع|مبيع)[^0-9]{0,25}(\d{1,6}(?:[.,]\d{1,4})?)/i);
-  if (sellLabeledMatch) {
-    const num = parseFloat(sellLabeledMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(num) && num > 0) return num;
-  }
-
-  const fallbackMatch = text.match(/(?:سعر\s*الصرف|USD|دولار|شراء)[^0-9]{0,25}(\d{1,6}(?:[.,]\d{1,4})?)/i);
-  if (fallbackMatch) {
-    const num = parseFloat(fallbackMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(num) && num > 0) return num;
-  }
-
-  return null;
-}
-
-function attachComputedCurrencyFields(out) {
-  const secondaryEnabled = String(out.secondary_currency_enabled || '0') === '1';
-  const secondarySymbol = String(out.secondary_currency_symbol || '').trim();
-  const manualRate = parseFloat(out.manual_syp_rate || '');
-  const fetchedRate = parseFloat(out.fetched_exchange_rate || '');
-
-  let activeRate = 1;
-  if (secondaryEnabled) {
-    if (Number.isFinite(manualRate) && manualRate > 0) {
-      activeRate = manualRate;
-    } else if (Number.isFinite(fetchedRate) && fetchedRate > 0) {
-      activeRate = fetchedRate;
-    }
-    out.store_currency = secondarySymbol;
-  }
-
-  out.active_exchange_rate = String(activeRate);
-  if (!out.syp_rounding_step) {
-    out.syp_rounding_step = '0';
   }
 }
 

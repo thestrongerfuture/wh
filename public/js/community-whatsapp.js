@@ -58,7 +58,7 @@
       button.rel = 'noopener noreferrer';
       const tooltipText = String(
         settings.community_whatsapp_tooltip ||
-        'انضم إلى مجتمع المتجر على واتساب'
+        'انضم إلى مجتمع السعدني على واتساب'
       ).trim();
 
       button.setAttribute('aria-label', tooltipText);

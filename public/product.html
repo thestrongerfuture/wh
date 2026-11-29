@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title id="pageTitle">تفاصيل المنتج</title>
+  <title>تفاصيل المنتج | متجر السعدني</title>
   <link rel="icon" type="image/png" href="/images/logo.png">
   <link rel="stylesheet" href="/css/style.css">
   <style>
@@ -89,8 +89,8 @@
       <a href="/" class="brand">
         <img src="/images/logo.png" alt="شعار" class="brand-logo">
         <div class="brand-text">
-          <span class="ar"></span>
-          <span class="en"></span>
+          <span class="ar">متجر السعدني</span>
+          <span class="en">Elsaadany Store</span>
         </div>
       </a>
       <div class="header-actions">
@@ -152,7 +152,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'store_cart';
+    const CART_KEY = 'tsf_cart';
     const loadCart = () => JSON.parse(localStorage.getItem(CART_KEY) || '[]');
     const saveCart = (c) => { localStorage.setItem(CART_KEY, JSON.stringify(c)); updateBadge(); };
     const updateBadge = () => {
@@ -176,27 +176,13 @@
       try {
         const res = await fetch('/api/settings');
         const data = await res.json();
-        const settings = data?.settings || {};
-
         const val =
-          settings.store_currency ??
+          data?.settings?.store_currency ??
           data?.store_currency ??
           '';
         storeCurrency = String(val).trim();
         window.STORE_CURRENCY = storeCurrency;
         localStorage.setItem('store_currency', storeCurrency);
-
-        const nameAr = String(settings.store_name_ar || '').trim();
-        const nameEn = String(settings.store_name_en || '').trim();
-        const arEl = document.querySelector('.brand-text .ar');
-        const enEl = document.querySelector('.brand-text .en');
-
-        if (nameAr && arEl) arEl.textContent = nameAr;
-        if (nameEn && enEl) enEl.textContent = nameEn;
-        if (nameAr || nameEn) {
-          document.title = `تفاصيل المنتج | ${nameAr || nameEn}`;
-        }
-
         if (currentProduct) {
           renderProduct();
         }
@@ -300,6 +286,5 @@
   </script>
 
   <script src="/js/brand-palette.js"></script>
-  <script src="/js/currency-converter.js"></script>
 </body>
 </html>

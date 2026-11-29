@@ -843,7 +843,7 @@
   </main>
 
   <script>
-    const CART_KEY = 'store_cart';
+    const CART_KEY = 'tsf_cart';
     let currentOrder = null;
     let adminPassword = sessionStorage.getItem('admin_pass') || '';
     let storeCurrency = (typeof window.STORE_CURRENCY === 'string')
@@ -854,19 +854,10 @@
       ? window.STORE_TIMEZONE
       : (localStorage.getItem('store_timezone') || '');
 
-    function formatCurrency(amount, customCurrency = null) {
+    function formatCurrency(amount) {
       const num = Number(amount || 0).toFixed(2);
-      const cur = customCurrency !== null
-        ? String(customCurrency ?? '').trim()
-        : String(storeCurrency ?? '').trim();
+      const cur = String(storeCurrency ?? '').trim();
       return cur ? `${num} ${cur}` : num;
-    }
-
-    function getOrderDisplayCurrency(order) {
-      if (order && String(order.currency || '').trim()) {
-        return String(order.currency).trim();
-      }
-      return String(storeCurrency ?? '').trim();
     }
 
     function normalizeTimezoneOption(tzRaw) {
@@ -1060,13 +1051,13 @@
         row.innerHTML = `
           <td>${index + 1}</td><td class="item-name">${item.name || 'منتج'}</td>
           <td>${item.quantity}</td>
-          <td><span>${formatCurrency(item.price, getOrderDisplayCurrency(o))}</span></td>
-          <td class="item-total"><span>${formatCurrency(itemTotal, getOrderDisplayCurrency(o))}</span></td>
+          <td><span>${formatCurrency(item.price)}</span></td>
+          <td class="item-total"><span>${formatCurrency(itemTotal)}</span></td>
         `;
         itemsBody.appendChild(row);
       });
 
-      $('#invTotal').textContent = formatCurrency(total, getOrderDisplayCurrency(o));
+      $('#invTotal').textContent = formatCurrency(total);
 
         // الأزرار
         renderActions(o);
@@ -1114,7 +1105,7 @@
       }
 
       try {
-        // تحميل رقم استقبال الطلبات من إعدادات المتجر
+        // تحميل رقم استقبال الطلبات من إعدادات السعدني
         const response = await fetch('/api/settings', {
           cache: 'no-store'
         });
@@ -1176,6 +1167,5 @@
   </script>
 
   <script src="/js/brand-palette.js"></script>
-  <script src="/js/currency-converter.js"></script>
 </body>
 </html>

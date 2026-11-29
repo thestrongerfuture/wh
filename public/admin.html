@@ -240,19 +240,10 @@
       ? window.STORE_TIMEZONE
       : (localStorage.getItem('store_timezone') || '');
 
-    function formatCurrency(amount, customCurrency = null) {
+    function formatCurrency(amount) {
       const num = Number(amount || 0).toFixed(2);
-      const cur = customCurrency !== null
-        ? String(customCurrency ?? '').trim()
-        : String(storeCurrency ?? '').trim();
+      const cur = String(storeCurrency ?? '').trim();
       return cur ? `${num} ${cur}` : num;
-    }
-
-    function getOrderDisplayCurrency(order) {
-      if (order && String(order.currency || '').trim()) {
-        return String(order.currency).trim();
-      }
-      return String(storeCurrency ?? '').trim();
     }
 
     function normalizeTimezoneOption(tzRaw) {
@@ -413,12 +404,11 @@
 
       let itemsHtml = '';
       o.items.forEach(it => {
-        const itemTitle = String(it.name || '').trim() || (it.product_id ? `صنف رقم #${it.product_id}` : 'صنف غير مسمى');
         itemsHtml += `
           <div class="order-item-row" data-item-id="${it.id}" data-price="${it.price}">
-            <span>${it.product_id ? `<strong>#${it.product_id}</strong> ` : ''}<strong>${itemTitle}</strong>${it.offer_id ? ' (عرض)' : ''}</span>
-            <span><span>${formatCurrency(it.price, getOrderDisplayCurrency(o))}</span></span>
-            <span class="item-subtotal" style="font-weight:bold; color:var(--primary);">${formatCurrency(it.quantity * it.price, getOrderDisplayCurrency(o))}</span>
+            <span>${it.product_id ? `<strong>#${it.product_id}</strong> ` : ''}${it.name || 'منتج'}${it.offer_id ? ' (عرض)' : ''}</span>
+            <span><span>${formatCurrency(it.price)}</span></span>
+            <span class="item-subtotal" style="font-weight:bold; color:var(--primary);">${formatCurrency(it.quantity * it.price)}</span>
             <span>
               ${isPending 
                 ? `<input type="number" class="qty-input" data-pid="${it.product_id || ''}" data-oid="${it.offer_id || ''}" min="1" max="${it.stock || 999}" value="${it.quantity}">`
@@ -441,7 +431,7 @@
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             <span class="status-badge status-${o.status}">${statusLabels[o.status]}</span>
-            <strong class="order-total-display" data-order-id="${o.id}" style="color:var(--primary); font-size:1.2rem;"><span>${formatCurrency(o.total, getOrderDisplayCurrency(o))}</span></strong>
+            <strong class="order-total-display" data-order-id="${o.id}" style="color:var(--primary); font-size:1.2rem;"><span>${formatCurrency(o.total)}</span></strong>
           </div>
         </div>
         <div class="order-body">${itemsHtml}</div>
@@ -643,6 +633,5 @@
   </script>
 
   <script src="/js/brand-palette.js"></script>
-  <script src="/js/currency-converter.js"></script>
 </body>
 </html>

@@ -489,7 +489,8 @@
 
       <div class="form-field">
         <label class="form-label">الماركة</label>
-        <input type="text" id="addProductBrand" class="form-input">
+        <input type="text" id="addProductBrand" class="form-input" list="addBrandSuggestions" placeholder="اختر ماركة أو اكتب جديدة">
+        <datalist id="addBrandSuggestions"></datalist>
       </div>
     </div>
 
@@ -501,7 +502,8 @@
     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
       <div class="form-field">
         <label class="form-label">القسم</label>
-        <input type="text" id="addProductCategory" class="form-input">
+        <input type="text" id="addProductCategory" class="form-input" list="addCategorySuggestions" placeholder="اختر قسماً أو اكتب جديداً">
+        <datalist id="addCategorySuggestions"></datalist>
       </div>
 
       <div class="form-field">
@@ -1266,7 +1268,32 @@
   // نافذة إضافة منتج
   const addModal = $("#addProductModal");
 
+  function populateAddProductSuggestions() {
+    const brandsList = [...new Set(
+      allProducts.map(p => String(p.brand || "").trim()).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, "ar", { sensitivity: "base" }));
+
+    const categoriesList = [...new Set(
+      allProducts.map(p => String(p.category || "").trim()).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, "ar", { sensitivity: "base" }));
+
+    const brandDl = $("#addBrandSuggestions");
+    if (brandDl) {
+      brandDl.innerHTML = brandsList
+        .map(b => `<option value="${escapeHtml(b)}"></option>`)
+        .join("");
+    }
+
+    const catDl = $("#addCategorySuggestions");
+    if (catDl) {
+      catDl.innerHTML = categoriesList
+        .map(c => `<option value="${escapeHtml(c)}"></option>`)
+        .join("");
+    }
+  }
+
   $("#addNewProductBtn").onclick = () => {
+    populateAddProductSuggestions();
     $("#addProductId").value = "";
     $("#addProductName").value = "";
     $("#addProductBrand").value = "";

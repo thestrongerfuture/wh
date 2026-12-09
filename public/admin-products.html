@@ -1089,6 +1089,14 @@
 
   // إخفاء وإظهار المنتج
   async function toggleProduct(product) {
+    const rawId = product?.id ?? product?.product_id;
+    const productId = Number(rawId);
+
+    if (!rawId || Number.isNaN(productId) || productId <= 0) {
+      showError("رقم المنتج غير متوفر في بيانات العنصر");
+      return;
+    }
+
     try {
       const response = await fetch("/api/toggle-product", {
         method: "POST",
@@ -1096,7 +1104,10 @@
           "Content-Type": "application/json",
           "X-Admin-Password": adminPassword
         },
-        body: JSON.stringify({ id: product.id })
+        body: JSON.stringify({
+          product_id: productId,
+          id: productId
+        })
       });
 
       await readResponse(response);

@@ -1,6 +1,28 @@
-const GITHUB_OWNER = "thestrongerfuture";
-const GITHUB_REPO = "wh";
-const GITHUB_BRANCH = "main";
+async function getRepoConfig(env) {
+  if (!env?.DB) return null;
+
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT key, value FROM settings WHERE key IN ('image_repo_owner', 'image_repo_name', 'image_repo_branch')"
+    ).all();
+
+    const map = Object.fromEntries(
+      (rows?.results || []).map(r => [r.key, String(r.value ?? "").trim()])
+    );
+
+    const owner = map.image_repo_owner || "";
+    const repo = map.image_repo_name || "";
+    const branch = map.image_repo_branch || "";
+
+    if (!owner || !repo || !branch) {
+      return null;
+    }
+
+    return { owner, repo, branch };
+  } catch {
+    return null;
+  }
+}
 
 export async function onRequestGet({ params, env }) {
   try {
@@ -64,13 +86,18 @@ export async function onRequestGet({ params, env }) {
       return imageError("مسار الصورة غير مسموح", 404);
     }
 
+    const repoConfig = await getRepoConfig(env);
+    if (!repoConfig) {
+      return imageError("إعدادات مستودع الصور غير مكتملة", 503);
+    }
+
     const encodedPath = targetPath
       .split("/")
       .map(segment => encodeURIComponent(segment))
       .join("/");
 
     const githubImageUrl =
-      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${encodedPath}`;
+      `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/${encodedPath}`;
 
     const upstreamResponse = await fetch(githubImageUrl, {
       method: "GET"
@@ -170,6 +197,11 @@ async function buildOfferCompositeSvgResponse(offerId, env) {
         ? Math.round(((originalTotal - finalPrice) / originalTotal) * 100)
         : 0;
 
+    const repoConfig = await getRepoConfig(env);
+    if (!repoConfig) {
+      return imageError("إعدادات مستودع الصور غير مكتملة", 503);
+    }
+
     const topItems = items.slice(0, 3);
     const thumbDataUrls = [];
 
@@ -180,7 +212,7 @@ async function buildOfferCompositeSvgResponse(offerId, env) {
         continue;
       }
       const encodedPid = encodeURIComponent(pid);
-      const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/products/${encodedPid}.webp`;
+      const rawUrl = `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/products/${encodedPid}.webp`;
       try {
         const res = await fetch(rawUrl, { method: "GET" });
         if (res.ok) {
@@ -318,10 +350,14 @@ async function buildOfferCompositePngResponse(offerId, env) {
       .all();
 
     const items = itemsResult?.results || [];
+    const repoConfig = await getRepoConfig(env);
+    if (!repoConfig) {
+      return imageError("إعدادات مستودع الصور غير مكتملة", 503);
+    }
 
     const offerImageCandidates = [
-      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/offers/${encodeURIComponent(String(offer.id))}.png`,
-      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/offers/${encodeURIComponent(String(offer.id))}.webp`
+      `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/offers/${encodeURIComponent(String(offer.id))}.png`,
+      `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/offers/${encodeURIComponent(String(offer.id))}.webp`
     ];
 
     for (const offerImgUrl of offerImageCandidates) {
@@ -350,7 +386,7 @@ async function buildOfferCompositePngResponse(offerId, env) {
         continue;
       }
       const encodedPid = encodeURIComponent(pid);
-      const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/products/${encodedPid}.webp`;
+      const rawUrl = `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/products/${encodedPid}.webp`;
       try {
         const res = await fetch(rawUrl, { method: "GET" });
         if (res.ok) {
@@ -369,7 +405,7 @@ async function buildOfferCompositePngResponse(offerId, env) {
       }
     }
 
-    const logoUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/Logo.png`;
+    const logoUrl = `https://raw.githubusercontent.com/${repoConfig.owner}/${repoConfig.repo}/${repoConfig.branch}/Logo.png`;
     const logoRes = await fetch(logoUrl, { method: "GET" });
     if (logoRes.ok) {
       const logoBuf = await logoRes.arrayBuffer();

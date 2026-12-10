@@ -651,6 +651,35 @@ html, body {
     </button>
   </div>
 
+  <!-- إعدادات مستودع الصور -->
+  <div class="card">
+    <h2>📦 إعدادات مستودع الصور</h2>
+
+    <div class="field">
+      <label for="github_assets_owner">اسم الحساب أو المالك (Owner)</label>
+      <input type="text" id="github_assets_owner" placeholder="مثال: username">
+    </div>
+
+    <div class="field">
+      <label for="github_assets_repo">اسم المستودع (Repository)</label>
+      <input type="text" id="github_assets_repo" placeholder="مثال: store-assets">
+    </div>
+
+    <div class="field">
+      <label for="github_assets_branch">الفرع / مكان الحفظ (Branch)</label>
+      <input type="text" id="github_assets_branch" placeholder="main">
+    </div>
+
+    <div class="field">
+      <label for="github_assets_token">رمز الدخول (Token)</label>
+      <input type="password" id="github_assets_token" placeholder="أدخل رمز الدخول الخاص بالمستودع" autocomplete="new-password">
+    </div>
+
+    <button class="btn btn-success" id="saveRepoSettingsBtn">
+      💾 حفظ إعدادات المستودع
+    </button>
+  </div>
+
   <!-- بيانات التواصل -->
   <div class="card">
     <h2>📞 بيانات التواصل</h2>
@@ -675,7 +704,7 @@ html, body {
 
     <div class="field">
       <label>رابط صفحة الإنستغرام</label>
-      <input type="url" id="instagram_url" placeholder="https://www.instagram.com/your-account">
+      <input type="url" id="instagram_url">
     </div>
 
     <div class="field">
@@ -1626,6 +1655,19 @@ async function loadSettings() {
     showLogo(settings.store_logo_url || "");
     showWatermarkImage(settings.watermark_image_url || "");
 
+    if ($("#github_assets_owner")) {
+      $("#github_assets_owner").value = settings.image_repo_owner || "";
+    }
+    if ($("#github_assets_repo")) {
+      $("#github_assets_repo").value = settings.image_repo_name || "";
+    }
+    if ($("#github_assets_branch")) {
+      $("#github_assets_branch").value = settings.image_repo_branch || "main";
+    }
+    if ($("#github_assets_token")) {
+      $("#github_assets_token").value = settings.github_assets_token || "";
+    }
+
     let savedPalette = null;
 
     if (settings.store_brand_palette) {
@@ -1665,6 +1707,40 @@ async function loadSettings() {
     toast("فشل تحميل الإعدادات: " + error.message, "error");
   }
 }
+
+// ---------- Save Repo Settings ----------
+$("#saveRepoSettingsBtn").onclick = async () => {
+  const button = $("#saveRepoSettingsBtn");
+
+  const payload = {
+    settings: {
+      image_repo_owner: $("#github_assets_owner").value.trim(),
+      image_repo_name: $("#github_assets_repo").value.trim(),
+      image_repo_branch: $("#github_assets_branch").value.trim() || "main",
+      github_assets_token: $("#github_assets_token").value.trim()
+    }
+  };
+
+  button.disabled = true;
+
+  try {
+    const response = await fetch(`${API}/settings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Password": ADMIN_PASS
+      },
+      body: JSON.stringify(payload)
+    });
+
+    await readResponse(response);
+    toast("تم حفظ إعدادات المستودع بنجاح");
+  } catch (error) {
+    toast("فشل حفظ إعدادات المستودع: " + error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+};
 
 // ---------- Save Store Names ----------
 $("#saveStoreIdentityBtn").onclick = async () => {

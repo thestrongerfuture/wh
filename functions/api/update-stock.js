@@ -46,6 +46,16 @@
       return jsonError('الملف يجب أن يحتوي على عمود المعرّف: id أو code', 400);
     }
 
+    // 4. جلب المنتجات الحالية مرة واحدة لتجنب كثرة الطلبات داخل الحلقة
+    const existingRows = await env.DB.prepare('SELECT * FROM products').all();
+    const productsById = new Map();
+    const productsByTextId = new Map();
+
+    for (const row of (existingRows.results || [])) {
+      productsById.set(row.id, row);
+      productsByTextId.set(String(row.id).trim(), row);
+    }
+
     const stmts = [];
     let added = 0;
     let updated = 0;
@@ -64,15 +74,13 @@
         continue;
       }
 
-      // نحاول مطابقة المعرّف كرقم أو نص حسب الموجود في قاعدة البيانات
       const numericId = /^\d+$/.test(rawId) ? parseInt(rawId, 10) : null;
       let existing = null;
 
-      if (numericId !== null) {
-        existing = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(numericId).first();
-      }
-      if (!existing) {
-        existing = await env.DB.prepare('SELECT * FROM products WHERE CAST(id AS TEXT) = ?').bind(rawId).first();
+      if (numericId !== null && productsById.has(numericId)) {
+        existing = productsById.get(numericId);
+      } else if (productsByTextId.has(rawId)) {
+        existing = productsByTextId.get(rawId);
       }
 
       const hasStock = stockIdx !== -1 && cols[stockIdx] !== undefined && cols[stockIdx].trim() !== '';
@@ -86,7 +94,6 @@
       const parsedPrice = hasPrice ? parseFloat(cols[priceIdx].trim()) : null;
 
       if (existing) {
-        // تحديث الحقول غير الفارغة فقط مع الإبقاء على القيم القديمة لباقي الحقول
         const nextName = hasName ? cols[nameIdx].trim() : existing.name;
         const nextBrand = hasBrand ? cols[brandIdx].trim() : existing.brand;
         const nextCategory = hasCat ? cols[catIdx].trim() : existing.category;
@@ -101,7 +108,6 @@
         );
         updated++;
       } else {
-        // إضافة صنف جديد فقط إذا كان فيه اسم أو بيانات أساسية
         if (!hasName) {
           skipped++;
           continue;

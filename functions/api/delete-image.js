@@ -1,7 +1,31 @@
-const GITHUB_OWNER = "thestrongerfuture";
-const GITHUB_REPO = "wh";
-const GITHUB_BRANCH = "main";const STORE_LOGO_KEY = "Logo.png";
+const STORE_LOGO_KEY = "Logo.png";
 const WATERMARK_IMAGE_KEY = "Watermark.png";
+
+async function getRepoConfig(env) {
+  if (!env?.DB) return null;
+
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT key, value FROM settings WHERE key IN ('image_repo_owner', 'image_repo_name', 'image_repo_branch')"
+    ).all();
+
+    const map = Object.fromEntries(
+      (rows?.results || []).map(r => [r.key, String(r.value ?? "").trim()])
+    );
+
+    const owner = map.image_repo_owner || "";
+    const repo = map.image_repo_name || "";
+    const branch = map.image_repo_branch || "";
+
+    if (!owner || !repo || !branch) {
+      return null;
+    }
+
+    return { owner, repo, branch };
+  } catch {
+    return null;
+  }
+}
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -37,10 +61,26 @@ export async function onRequestPost({ request, env }) {
       }, 401);
     }
 
-    // 3. التحقق من وجود GitHub Token
-    const githubToken = env.GITHUB_ASSETS_TOKEN;
+    async function getGithubToken(env) {
+  if (env?.DB) {
+    try {
+      const row = await env.DB.prepare(
+        "SELECT value FROM settings WHERE key = 'github_assets_token'"
+      ).first();
+      const dbToken = String(row?.value ?? "").trim();
+      if (dbToken) return dbToken;
+    } catch {
+      // ننتقل إلى متغير البيئة الاحتياطي
+    }
+  }
+  return String(env?.GITHUB_ASSETS_TOKEN || env?.GITHUB_TOKEN || "").trim();
+}
 
-    if (!githubToken) {
+    // 3. التحقق من وجود GitHub Token وإعدادات المستودع
+    const githubToken = await getGithubToken(env);
+    const repoConfig = await getRepoConfig(env);
+
+    if (!githubToken || !repoConfig) {
       return jsonResponse({
         ok: false,
         success: false,
@@ -145,18 +185,18 @@ export async function onRequestPost({ request, env }) {
       .join("/");
 
     const githubUrl =
-      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}`;
+      `https://api.github.com/repos/${repoConfig.owner}/${repoConfig.repo}/contents/${encodedPath}`;
 
     const githubHeaders = {
       "Authorization": `Bearer ${githubToken}`,
       "Accept": "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "Elsaadany-Store"
+      "User-Agent": "Store-Assets"
     };
 
     // 6. الحصول على بيانات الملف و SHA
     const fileResponse = await fetch(
-      `${githubUrl}?ref=${encodeURIComponent(GITHUB_BRANCH)}`,
+      `${githubUrl}?ref=${encodeURIComponent(repoConfig.branch)}`,
       {
         method: "GET",
         headers: githubHeaders
@@ -206,7 +246,7 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({
         message: deleteMessage,
         sha: fileData.sha,
-        branch: GITHUB_BRANCH
+        branch: repoConfig.branch
       })
     });
 

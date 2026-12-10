@@ -24,7 +24,11 @@ const PUBLIC_ALLOWED_SETTINGS = [
   'watermark_type',
   'watermark_text',
   'watermark_image_url',
-  'watermark_opacity'
+  'watermark_opacity',
+  'image_repo_owner',
+  'image_repo_name',
+  'image_repo_branch',
+  'github_assets_token'
 ];
 
 export async function onRequest(context) {

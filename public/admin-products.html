@@ -382,6 +382,7 @@
 </head>
 
 <body>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <header class="site-header">
   <div class="container header-inner">
@@ -408,10 +409,10 @@
 
     <div class="main-actions">
       <button id="addNewProductBtn" class="btn-primary" style="background:#10b981;">➕ إضافة منتج جديد</button>
-      <button id="exportProductsBtn" class="btn-primary">📤 تصدير منتجات المتجر إلى CSV</button>
-      <button id="downloadSampleBtn" class="btn-primary">📥 تنزيل نموذج CSV</button>
-      <input type="file" id="csvFileInput" accept=".csv" style="display:none;">
-      <button id="uploadCsvBtn" class="btn-primary">📤 رفع الأصناف من CSV</button>
+      <button id="exportProductsBtn" class="btn-primary">📤 تصدير منتجات المتجر إلى Excel</button>
+      <button id="downloadSampleBtn" class="btn-primary">📥 تنزيل نموذج Excel</button>
+      <input type="file" id="csvFileInput" accept=".xlsx,.xls" style="display:none;">
+      <button id="uploadCsvBtn" class="btn-primary">📤 رفع الأصناف من Excel</button>
     </div>
   </div>
 
@@ -1633,7 +1634,7 @@
     }
   };
 
-  // تصدير المنتجات إلى CSV
+  // تصدير المنتجات إلى Excel
   $("#exportProductsBtn").onclick = async () => {
     if (!allProducts.length) {
       showError("لا توجد منتجات لتصديرها");
@@ -1644,7 +1645,7 @@
     const restoreButton = setButtonLoading(
       button,
       "⏳ جاري تجهيز الملف...",
-      "📤 تصدير منتجات المتجر إلى CSV"
+      "📤 تصدير منتجات المتجر إلى Excel"
     );
 
     try {
@@ -1709,7 +1710,7 @@
         return false;
       }
 
-      const csvRows = [headers.join(",")];
+      const sheetRows = [headers];
       const concurrency = 6;
 
       for (let i = 0; i < allProducts.length; i += concurrency) {
@@ -1726,25 +1727,15 @@
               product.price ?? 0,
               `"${String(product.description || "").replace(/"/g, '""')}"`,
               `"${hasPic ? "نعم" : "لا"}"`
-            ].join(",");
+            ];
           })
         );
-        csvRows.push(...chunkRows);
+        sheetRows.push(...chunkRows);
       }
 
-      const blob = new Blob(
-        ["\ufeff" + csvRows.join("\n")],
-        { type: "text/csv;charset=utf-8;" }
-      );
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = `products_export_${new Date().toISOString().split("T")[0]}.csv`;
-      link.click();
-
-      URL.revokeObjectURL(url);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheetRows), "Products");
+      XLSX.writeFile(workbook, `products_export_${new Date().toISOString().split("T")[0]}.xlsx`);
 
     } catch (error) {
       showError(error.message);
@@ -1753,7 +1744,7 @@
     }
   };
 
-  // استيراد المنتجات من CSV
+  // استيراد المنتجات من Excel
   const csvFileInput = $("#csvFileInput");
   const uploadCsvBtn = $("#uploadCsvBtn");
 
@@ -1764,19 +1755,28 @@
 
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      showError("الملف يجب أن يكون بصيغة CSV");
+    if (!/\.xlsx?$/i.test(file.name)) {
+      showError("الملف يجب أن يكون بصيغة Excel (.xlsx أو .xls)");
       csvFileInput.value = "";
       return;
     }
 
+    const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, raw: false, defval: "" });
+    if (!rows.length) { showError("ملف Excel فارغ"); csvFileInput.value = ""; return; }
+    const normalizeHeader = value => String(value ?? "").trim().toLowerCase();
+    const headerAliases = { "رمز المنتج": "id", "المخزون": "stock", "الكمية": "stock", "اسم المنتج": "name", "الاسم": "name", "السعر": "price", "الماركة": "brand", "العلامة التجارية": "brand", "التصنيف": "category", "الفئة": "category", "القسم": "category", "الوصف": "description", "وصف المنتج": "description" };
+    rows[0] = rows[0].map(value => headerAliases[normalizeHeader(value)] || normalizeHeader(value));
+    if (!rows[0].some(value => ["id", "code", "sku"].includes(value))) { showError("الملف يجب أن يحتوي على عمود رمز المنتج"); csvFileInput.value = ""; return; }
+    const csvEscape = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const csvText = rows.map(row => row.map(csvEscape).join(",")).join("\n");
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", new Blob(["\ufeff", csvText], { type: "text/csv;charset=utf-8" }), "products.csv");
 
     const restoreButton = setButtonLoading(
       uploadCsvBtn,
       "⏳ جاري الرفع...",
-      "📤 رفع الأصناف من CSV"
+      "📤 رفع الأصناف من Excel"
     );
 
     try {
@@ -1793,7 +1793,7 @@
       alert(
         `✅ تم التحديث!\n` +
         `📦 الإجمالي: ${data.total}\n` +
-        `➕ مضاف: ${data.added}\n` +
+        `⏭️ تم تخطي: ${data.skipped}\n` +
         `🔄 محدث: ${data.updated}`
       );
 
@@ -1807,27 +1807,15 @@
     }
   };
 
-  // تنزيل نموذج CSV
+  // تنزيل نموذج Excel
   $("#downloadSampleBtn").onclick = () => {
-    const csvContent =
-      "id,name,brand,category,stock,price,description\n" +
-      "1001,منتج تجريبي 1,ماركة أ,قسم أ,10,150,وصف المنتج الأول\n" +
-      "1002,منتج تجريبي 2,ماركة ب,قسم ب,20,250.50,وصف المنتج الثاني\n" +
-      "1003,منتج تجريبي 3,ماركة ج,قسم ج,5,99.99,وصف المنتج الثالث\n";
-
-    const blob = new Blob(
-      ["\ufeff" + csvContent],
-      { type: "text/csv;charset=utf-8;" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "sample_products.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
+    const workbook = XLSX.utils.book_new();
+    const rows = [["رمز المنتج", "اسم المنتج", "الماركة", "التصنيف", "المخزون", "السعر", "الوصف"],
+      [1001, "منتج تجريبي 1", "ماركة أ", "قسم أ", 10, 150, "وصف المنتج الأول"],
+      [1002, "منتج تجريبي 2", "ماركة ب", "قسم ب", 20, 250.5, "وصف المنتج الثاني"],
+      [1003, "منتج تجريبي 3", "ماركة ج", "قسم ج", 5, 99.99, "وصف المنتج الثالث"]];
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "Products");
+    XLSX.writeFile(workbook, "sample_products.xlsx");
   };
 
   // الدخول التلقائي إذا كانت الجلسة محفوظة

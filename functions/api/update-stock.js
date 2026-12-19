@@ -18,7 +18,7 @@
     const file = formData.get('file');
 
     if (!file || !file.name.toLowerCase().endsWith('.csv')) {
-      return jsonError('يرجى إرسال ملف بصيغة CSV', 400);
+      return jsonError('تعذر قراءة ملف Excel', 400);
     }
 
     const csvText = await file.text();
@@ -28,22 +28,20 @@
       return jsonError('الملف فارغ', 400);
     }
 
-    // 3. تحليل رأس الجدول (ندعم id أو code أو sku كمعرّف للصنف)
-    const headers = parseCSVLine(lines[0].trim()).map(h => h.trim().toLowerCase());
+    // 3. تحليل رأس الجدول، مع قبول رمز المنتج وأسماء الأعمدة العربية والإنجليزية
+    const headers = parseCSVLine(lines[0].replace(/^\uFEFF/, '').trim()).map(normalizeHeader);
 
-    let idIdx = headers.indexOf('id');
-    if (idIdx === -1) idIdx = headers.indexOf('code');
-    if (idIdx === -1) idIdx = headers.indexOf('sku');
+    let idIdx = headers.findIndex(h => ['id', 'code', 'sku', 'رمز المنتج'].includes(h));
 
-    const stockIdx = headers.indexOf('stock');
-    const nameIdx = headers.indexOf('name');
-    const priceIdx = headers.indexOf('price');
-    const brandIdx = headers.indexOf('brand');
-    const catIdx = headers.indexOf('category');
-    const descIdx = headers.indexOf('description');
+    const stockIdx = findHeader(headers, ['stock', 'المخزون', 'الكمية']);
+    const nameIdx = findHeader(headers, ['name', 'الاسم', 'اسم المنتج']);
+    const priceIdx = findHeader(headers, ['price', 'السعر']);
+    const brandIdx = findHeader(headers, ['brand', 'الماركة', 'العلامة التجارية']);
+    const catIdx = findHeader(headers, ['category', 'التصنيف', 'الفئة', 'القسم']);
+    const descIdx = findHeader(headers, ['description', 'الوصف', 'وصف المنتج']);
 
     if (idIdx === -1) {
-      return jsonError('الملف يجب أن يحتوي على عمود المعرّف: id أو code', 400);
+      return jsonError('الملف يجب أن يحتوي على عمود رمز المنتج', 400);
     }
 
     // 4. جلب المنتجات الحالية مرة واحدة لتجنب كثرة الطلبات داخل الحلقة
@@ -57,7 +55,6 @@
     }
 
     const stmts = [];
-    let added = 0;
     let updated = 0;
     let skipped = 0;
 
@@ -83,51 +80,33 @@
         existing = productsByTextId.get(rawId);
       }
 
-      const hasStock = stockIdx !== -1 && cols[stockIdx] !== undefined && cols[stockIdx].trim() !== '';
-      const hasName = nameIdx !== -1 && cols[nameIdx] !== undefined && cols[nameIdx].trim() !== '';
-      const hasPrice = priceIdx !== -1 && cols[priceIdx] !== undefined && cols[priceIdx].trim() !== '';
-      const hasBrand = brandIdx !== -1 && cols[brandIdx] !== undefined && cols[brandIdx].trim() !== '';
-      const hasCat = catIdx !== -1 && cols[catIdx] !== undefined && cols[catIdx].trim() !== '';
-      const hasDesc = descIdx !== -1 && cols[descIdx] !== undefined && cols[descIdx].trim() !== '';
+      const hasStock = hasCell(cols, stockIdx);
+      const hasName = hasCell(cols, nameIdx);
+      const hasPrice = hasCell(cols, priceIdx);
+      const hasBrand = hasCell(cols, brandIdx);
+      const hasCat = hasCell(cols, catIdx);
+      const hasDesc = hasCell(cols, descIdx);
 
       const parsedStock = hasStock ? parseInt(cols[stockIdx].trim(), 10) : null;
       const parsedPrice = hasPrice ? parseFloat(cols[priceIdx].trim()) : null;
 
-      if (existing) {
-        const nextName = hasName ? cols[nameIdx].trim() : existing.name;
-        const nextBrand = hasBrand ? cols[brandIdx].trim() : existing.brand;
-        const nextCategory = hasCat ? cols[catIdx].trim() : existing.category;
-        const nextPrice = hasPrice && !isNaN(parsedPrice) ? parsedPrice : existing.price;
-        const nextStock = hasStock && !isNaN(parsedStock) ? parsedStock : existing.stock;
-        const nextDescription = hasDesc ? cols[descIdx].trim() : existing.description;
-
-        stmts.push(
-          env.DB.prepare(
-            'UPDATE products SET name = ?, brand = ?, category = ?, price = ?, stock = ?, description = ? WHERE id = ?'
-          ).bind(nextName, nextBrand, nextCategory, nextPrice, nextStock, nextDescription, existing.id)
-        );
-        updated++;
-      } else {
-        if (!hasName) {
-          skipped++;
-          continue;
-        }
-
-        const insertId = numericId !== null ? numericId : rawId;
-        const nextName = cols[nameIdx].trim();
-        const nextBrand = hasBrand ? cols[brandIdx].trim() : '';
-        const nextCategory = hasCat ? cols[catIdx].trim() : '';
-        const nextPrice = hasPrice && !isNaN(parsedPrice) ? parsedPrice : 0;
-        const nextStock = hasStock && !isNaN(parsedStock) ? parsedStock : 0;
-        const nextDescription = hasDesc ? cols[descIdx].trim() : '';
-
-        stmts.push(
-          env.DB.prepare(
-            'INSERT INTO products (id, name, brand, category, price, stock, description) VALUES (?, ?, ?, ?, ?, ?, ?)'
-          ).bind(insertId, nextName, nextBrand, nextCategory, nextPrice, nextStock, nextDescription)
-        );
-        added++;
-      }
+      // التحديث مسموح فقط للمنتج المعروف، وبالحقول الموجودة وغير الفارغة في الملف.
+      if (!existing) { skipped++; continue; }
+      const updates = [];
+      const values = [];
+      const addUpdate = (column, present, value, valid = true) => {
+        if (present && valid) { updates.push(`${column} = ?`); values.push(value); }
+      };
+      addUpdate('name', hasName, cols[nameIdx]?.trim());
+      addUpdate('brand', hasBrand, cols[brandIdx]?.trim());
+      addUpdate('category', hasCat, cols[catIdx]?.trim());
+      addUpdate('price', hasPrice, parsedPrice, Number.isFinite(parsedPrice));
+      addUpdate('stock', hasStock, parsedStock, Number.isInteger(parsedStock) && parsedStock >= 0);
+      addUpdate('description', hasDesc, cols[descIdx]?.trim());
+      if (!updates.length) { skipped++; continue; }
+      values.push(existing.id);
+      stmts.push(env.DB.prepare(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`).bind(...values));
+      updated++;
     }
 
     if (stmts.length > 0) {
@@ -137,7 +116,6 @@
     return new Response(
       JSON.stringify({
         ok: true,
-        added,
         updated,
         skipped,
         total: lines.length - 1
@@ -149,6 +127,18 @@
   } catch (err) {
     return jsonError('خطأ: ' + err.message, 500);
   }
+}
+
+function normalizeHeader(value) {
+  return String(value || '').replace(/^\uFEFF/, '').trim().toLowerCase();
+}
+
+function findHeader(headers, names) {
+  return headers.findIndex(header => names.includes(header));
+}
+
+function hasCell(columns, index) {
+  return index >= 0 && columns[index] !== undefined && String(columns[index]).trim() !== '';
 }
 
 function parseCSVLine(line) {

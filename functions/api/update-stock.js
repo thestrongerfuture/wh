@@ -55,6 +55,7 @@
     }
 
     const stmts = [];
+    let added = 0;
     let updated = 0;
     let skipped = 0;
 
@@ -71,6 +72,7 @@
         continue;
       }
 
+      const productId = rawId;
       const numericId = /^\d+$/.test(rawId) ? parseInt(rawId, 10) : null;
       let existing = null;
 
@@ -90,8 +92,7 @@
       const parsedStock = hasStock ? parseInt(cols[stockIdx].trim(), 10) : null;
       const parsedPrice = hasPrice ? parseFloat(cols[priceIdx].trim()) : null;
 
-      // التحديث مسموح فقط للمنتج المعروف، وبالحقول الموجودة وغير الفارغة في الملف.
-      if (!existing) { skipped++; continue; }
+      // الحقول الفارغة أو الغائبة لا تغيّر بيانات المنتج.
       const updates = [];
       const values = [];
       const addUpdate = (column, present, value, valid = true) => {
@@ -103,10 +104,31 @@
       addUpdate('price', hasPrice, parsedPrice, Number.isFinite(parsedPrice));
       addUpdate('stock', hasStock, parsedStock, Number.isInteger(parsedStock) && parsedStock >= 0);
       addUpdate('description', hasDesc, cols[descIdx]?.trim());
-      if (!updates.length) { skipped++; continue; }
-      values.push(existing.id);
-      stmts.push(env.DB.prepare(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`).bind(...values));
-      updated++;
+      if (existing) {
+        if (!updates.length) { skipped++; continue; }
+        values.push(existing.id);
+        stmts.push(env.DB.prepare(`UPDATE products SET ${updates.join(', ')} WHERE id = ?`).bind(...values));
+        updated++;
+      } else {
+        // إضافة منتج جديد تتطلب الاسم والسعر والمخزون الصالحين.
+        if (!hasName || !hasPrice || !hasStock || !Number.isFinite(parsedPrice) || parsedPrice < 0 || !Number.isInteger(parsedStock) || parsedStock < 0) {
+          skipped++;
+          continue;
+        }
+        stmts.push(env.DB.prepare(
+          'INSERT INTO products (id, name, brand, category, price, stock, description, image_url, is_hidden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)'
+        ).bind(
+          productId,
+          cols[nameIdx].trim(),
+          hasBrand ? cols[brandIdx].trim() : '',
+          hasCat ? cols[catIdx].trim() : '',
+          parsedPrice,
+          parsedStock,
+          hasDesc ? cols[descIdx].trim() : '',
+          ''
+        ));
+        added++;
+      }
     }
 
     if (stmts.length > 0) {
@@ -117,6 +139,7 @@
       JSON.stringify({
         ok: true,
         updated,
+        added,
         skipped,
         total: lines.length - 1
       }),

@@ -1720,13 +1720,13 @@
             const hasPic = await hasProductPicture(product);
             return [
               product.id,
-              `"${String(product.name || "").replace(/"/g, '""')}"`,
-              `"${String(product.brand || "").replace(/"/g, '""')}"`,
-              `"${String(product.category || "").replace(/"/g, '""')}"`,
+              String(product.name || ""),
+              String(product.brand || ""),
+              String(product.category || ""),
               product.stock ?? 0,
               product.price ?? 0,
-              `"${String(product.description || "").replace(/"/g, '""')}"`,
-              `"${hasPic ? "نعم" : "لا"}"`
+              String(product.description || ""),
+              hasPic ? "نعم" : "لا"
             ];
           })
         );
@@ -1794,7 +1794,8 @@
         `✅ تم التحديث!\n` +
         `📦 الإجمالي: ${data.total}\n` +
         `⏭️ تم تخطي: ${data.skipped}\n` +
-        `🔄 محدث: ${data.updated}`
+        `🔄 محدث: ${data.updated}\n` +
+        `➕ مضاف: ${data.added}`
       );
 
       await loadProducts();
